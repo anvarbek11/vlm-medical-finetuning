@@ -1,0 +1,82 @@
+# §3.3 – p2l-rad: LLaMA 3.2-11B Pillar-2 radiology-only (GMAI 21.91, Table 3.7)
+# Pillar 2 Wave 1 replicated on LLaMA 3.2-11B (11B scale null-result check)
+# PMC-VQA radiology subset + LLaVA-Instruct slice of equal size, LR=1e-5, 1 epoch
+#
+# Dataset sizes:
+#   pmcvqa_radiology : 14,534
+#   llava_matched    : 14,534
+#   Total            : 29,068
+#
+# Training:
+#   16 GPUs (4 nodes x 4) x micro_batch 1 x grad_accum 1 = effective_batch 16
+#   max_steps = 29,068 / 16 = 1,817  (1 epoch)
+#   warmup_steps = 10% x 1,817 = 182
+
+base_model: alpindale/Llama-3.2-11B-Vision-Instruct
+processor_type: AutoProcessor
+
+skip_prepare_dataset: true
+remove_unused_columns: false
+sample_packing: false
+chat_template: llama3_2_vision
+
+datasets:
+  - path: ${DATA_ROOT}/axolotl_dataset/pillar2_splits/pmcvqa_radiology
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+  - path: ${DATA_ROOT}/axolotl_dataset/pillar2_splits/llava_matched
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+dataset_prepared_path: ${SCRATCH_ROOT}/axolotl/pillar2_llama_radonly
+val_set_size: 0.0
+output_dir: ${CAPSTOR_HOME}/models/pillar2-llama-radonly
+
+sequence_len: 4096
+pad_to_sequence_len: false
+
+gradient_accumulation_steps: 1
+micro_batch_size: 1
+max_steps: 1817
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 1e-5
+
+warmup_steps: 182
+weight_decay: 0.0
+
+bf16: true
+tf32: true
+
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+logging_steps: 10
+sdp_attention: true
+ddp_find_unused_parameters: false
+
+save_strategy: steps
+save_steps: 250
+save_total_limit: 5
+save_safetensors: true
+save_only_model: false
+
+wandb_project: meditron-pillar2-llama
+wandb_name: pillar2-llama-radonly
+
+datasets_timeout: 3600
+dataloader_num_workers: 4
+dataloader_pin_memory: true
+group_by_length: false
+
+deepspeed: ${CLUSTER_HOME}/meditron/experiments/deepspeed_zero3_64gpu.json

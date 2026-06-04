@@ -1,0 +1,40 @@
+# LFM2-VL-450M — B3-fixed-v2: Aggressive cell (lfm2-mixed-highLR)
+# §2.3 – Campaign B, Tier 1, collator-masking-fixed version
+#
+# This is a parameter reference file for the custom HF Trainer.
+# Actual training uses train_lfm2.py via slurm/train_lfm2_aggressive.sh.
+#
+# Dataset (LOCKED, identical to B1-fixed-v2):
+#   PMC-VQA:         61,041  samples
+#   LLaVA-Instruct: 624,252  samples
+#   Total:          685,293  samples
+#
+# Training:
+#   4 nodes × 4 GPUs × batch_size=2 × grad_accum=2 = effective_batch 64
+#   max_steps = 685,293 / 64 = 10,708  (exactly 1 epoch)
+#   warmup_steps = 1,071  (10% of max_steps)
+#   lr = 1e-4, cosine decay  <- only difference from B1-fixed-v2
+#   seq_len = 2048, seed = 42
+#   save_steps = 2000, save_total_limit = 0 (keep all)
+
+model: LiquidAI/LFM2-VL-450M
+training_script: train_lfm2.py
+framework: pytorch_ddp  # NOT DeepSpeed; uses torchrun DDP
+
+datasets:
+  - path: ${DATA_ROOT}/axolotl_dataset/PMC_VQA
+    n_samples: 61041
+  - path: ${DATA_ROOT}/axolotl_dataset/llava_instruct
+    n_samples: 624252
+
+output_dir: ${CAPSTOR_HOME}/models/campaign-B-v2/B3-fixed-v2
+
+max_steps: 10708
+warmup_steps: 1071
+batch_size: 2           # per GPU (doubled vs B1 to keep eff_batch=64 with grad_accum=2)
+grad_accum: 2
+lr: 1.0e-4              # aggressive learning rate (10x B1)
+max_length: 2048        # shorter sequence to fit larger batch in VRAM
+seed: 42
+save_steps: 2000
+save_total_limit: 0

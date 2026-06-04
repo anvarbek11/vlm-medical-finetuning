@@ -1,0 +1,96 @@
+# exp3-medtrinity: PMC-VQA + MedTrinity subset (No LLaVA-Instruct)
+# Anti-forgetting ablation on LLaMA 3.2-11B, 4 nodes x 4 GPUs
+#
+# 2x2 controlled ablation — isolates MedTrinity effect:
+#   A1 (llama-pmc):              PMC-VQA only              (61K)    -> forgetting baseline
+#   llama_conservative (mixed):  PMC-VQA + LLaVA-Instruct  (685K)   -> isolates LLaVA
+#   this config (medtrinity):    PMC-VQA + MedTrinity       (685K)   -> isolates MedTrinity
+#   original exp3 (full):        PMC + MedTrinity + LLaVA   (10.2M)  -> both present
+#
+# Dataset sizes (verified exact counts, 2026-04-16):
+#   PMC-VQA:         61,041  (confirmed: 61,041)
+#   MedTrinity-1:   312,126  of 5,032,522 total (6.20%) -- split: train[:312126]
+#   MedTrinity-2:   312,126  of 5,032,523 total (6.20%) -- split: train[:312126]
+#   Total:          685,293  (identical to llama_conservative)
+#   General-domain: 0%  (key difference from llama_conservative)
+#
+# Training:
+#   16 GPUs (4 nodes x 4) x micro_batch 1 x grad_accum 1 = effective_batch 16
+#   max_steps = 685,293 / 16 = 42,831  (exactly 1 full epoch)
+#   warmup_steps = 10% x 42,831 = 4,283
+
+base_model: alpindale/Llama-3.2-11B-Vision-Instruct
+processor_type: AutoProcessor
+
+skip_prepare_dataset: true
+remove_unused_columns: false
+sample_packing: false
+chat_template: llama3_2_vision
+
+datasets:
+  - path: ${DATA_ROOT}/axolotl_dataset/PMC_VQA/
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+  - path: ${DATA_ROOT}/axolotl_dataset/medtrinity_conversations_1_formatted/
+    type: chat_template
+    split: "train[:312126]"
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+  - path: ${DATA_ROOT}/axolotl_dataset/medtrinity_conversations_2_formatted/
+    type: chat_template
+    split: "train[:312126]"
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+dataset_prepared_path: ${SCRATCH_ROOT}/axolotl/exp3_medtrinity
+val_set_size: 0.0
+output_dir: ${CAPSTOR_HOME}/models/exp3-medtrinity-4nodes
+
+sequence_len: 4096
+pad_to_sequence_len: false
+
+gradient_accumulation_steps: 1
+micro_batch_size: 1
+max_steps: 42831
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 1e-5
+
+warmup_steps: 4283
+weight_decay: 0.0
+
+bf16: true
+tf32: true
+
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+logging_steps: 10
+sdp_attention: true
+ddp_find_unused_parameters: false
+
+save_strategy: steps
+save_steps: 5000
+save_total_limit: 5
+save_safetensors: true
+save_only_model: false
+
+wandb_project: meditron-exp3-medtrinity
+
+datasets_timeout: 3600
+dataloader_num_workers: 4
+dataloader_pin_memory: true
+group_by_length: false
+
+deepspeed: ${CLUSTER_HOME}/meditron/experiments/deepspeed_zero3_64gpu.json

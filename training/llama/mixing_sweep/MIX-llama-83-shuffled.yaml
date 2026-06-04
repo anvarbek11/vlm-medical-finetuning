@@ -1,0 +1,86 @@
+# MIX-llama-83-shuffled: same composition as MIX-llama-83 (PMC-VQA 61,041 + LLaVA 305,206)
+# but LLaVA subset drawn with random.Random(seed=42).shuffle() instead of select(range(305206)).
+# Tests whether the 71→83 GMAI jump is driven by *which* samples or *how many*.
+# LLaVA fraction: 305,206 / 366,247 = 83.3%
+#
+# Dataset sizes:
+#   PMC-VQA:         61,041
+#   LLaVA-Instruct: 305,206  (pre-sliced subset, deterministic select(range(305206)))
+#   Total:          366,247
+#   General-domain:  83.3%
+#
+# Training:
+#   16 GPUs (4 nodes x 4) x micro_batch 1 x grad_accum 1 = effective_batch 16
+#   max_steps = round(366,247 / 16) = 22,890  (exactly 1 full epoch)
+#   warmup_steps = round(22,890 / 10) = 2,289
+#   Estimated wall time: ~18h (2 x 12h resume cycles)
+#
+# Part of 6-point LLaMA mixing curve (0%, 20%, 50%, 71%, 83%, 91%)
+
+base_model: alpindale/Llama-3.2-11B-Vision-Instruct
+processor_type: AutoProcessor
+
+skip_prepare_dataset: true
+remove_unused_columns: false
+sample_packing: false
+chat_template: llama3_2_vision
+
+datasets:
+  - path: /axolotl_dataset/PMC_VQA/
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+  - path: /data/mixing-sweep/llava_instruct_305206_shuffled_seed42/
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+dataset_prepared_path: /axolotl/mix-llama-83-shuffled
+val_set_size: 0.0
+output_dir: /models/mixing-sweep/MIX-llama-83-shuffled
+
+sequence_len: 4096
+pad_to_sequence_len: false
+
+gradient_accumulation_steps: 1
+micro_batch_size: 1
+max_steps: 22890
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 1e-5
+
+warmup_steps: 2289
+weight_decay: 0.0
+
+bf16: true
+tf32: true
+
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+logging_steps: 10
+sdp_attention: true
+ddp_find_unused_parameters: false
+
+save_strategy: steps
+save_steps: 2000
+save_total_limit: 0
+save_safetensors: true
+save_only_model: false
+
+wandb_project: meditron-mixing-sweep
+
+datasets_timeout: 3600
+dataloader_num_workers: 4
+dataloader_pin_memory: true
+group_by_length: false
+
+deepspeed: ${CLUSTER_HOME}/meditron/experiments/deepspeed_zero3_64gpu.json

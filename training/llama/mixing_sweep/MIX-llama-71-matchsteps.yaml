@@ -1,0 +1,87 @@
+# MIX-llama-71-matchsteps: same data composition as MIX-llama-71 (PMC-VQA 61,041 + LLaVA 152,603 = 213,644 total)
+# but max_steps matched to MIX-llama-83 (22,890 steps ≈ 1.71 epochs over MIX-llama-71 data).
+# Tests whether the 71→83 GMAI jump is explained by total LLaVA gradient updates rather than mixing fraction.
+# LR schedule: cosine with 10% warmup (2,289 warmup steps over 22,890 total).
+# LLaVA fraction: 152,603 / 213,644 = 71.4%
+#
+# Dataset sizes:
+#   PMC-VQA:         61,041
+#   LLaVA-Instruct: 152,603  (pre-sliced subset, deterministic select(range(152603)))
+#   Total:          213,644
+#   General-domain:  71.4%
+#
+# Training:
+#   16 GPUs (4 nodes x 4) x micro_batch 1 x grad_accum 1 = effective_batch 16
+#   max_steps = round(213,644 / 16) = 13,353  (exactly 1 full epoch)
+#   warmup_steps = round(13,353 / 10) = 1,335
+#   Estimated wall time: ~11h (single 12h slot)
+#
+# Part of 6-point LLaMA mixing curve (0%, 20%, 50%, 71%, 83%, 91%)
+
+base_model: alpindale/Llama-3.2-11B-Vision-Instruct
+processor_type: AutoProcessor
+
+skip_prepare_dataset: true
+remove_unused_columns: false
+sample_packing: false
+chat_template: llama3_2_vision
+
+datasets:
+  - path: /axolotl_dataset/PMC_VQA/
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+  - path: /data/mixing-sweep/llava_instruct_152603/
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+dataset_prepared_path: /axolotl/mix-llama-71-matchsteps
+val_set_size: 0.0
+output_dir: /models/mixing-sweep/MIX-llama-71-matchsteps
+
+sequence_len: 4096
+pad_to_sequence_len: false
+
+gradient_accumulation_steps: 1
+micro_batch_size: 1
+max_steps: 22890
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 1e-5
+
+warmup_steps: 2289
+weight_decay: 0.0
+
+bf16: true
+tf32: true
+
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+logging_steps: 10
+sdp_attention: true
+ddp_find_unused_parameters: false
+
+save_strategy: steps
+save_steps: 2000
+save_total_limit: 0
+save_safetensors: true
+save_only_model: false
+
+wandb_project: meditron-mixing-sweep
+
+datasets_timeout: 3600
+dataloader_num_workers: 4
+dataloader_pin_memory: true
+group_by_length: false
+
+deepspeed: ${CLUSTER_HOME}/meditron/experiments/deepspeed_zero3_64gpu.json

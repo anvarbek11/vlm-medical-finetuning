@@ -1,0 +1,45 @@
+# LFM2-VL-450M — B1-fixed-v2: Conservative cell (lfm2-mixed)
+# §2.3 – Campaign B, Tier 1, collator-masking-fixed version
+#
+# This is a parameter reference file for the custom HF Trainer.
+# Actual training uses train_lfm2.py via slurm/train_lfm2_conservative.sh.
+#
+# Dataset (LOCKED, matches exp3-llama / B2-llama exactly):
+#   PMC-VQA:         61,041  samples
+#   LLaVA-Instruct: 624,252  samples
+#   Total:          685,293  samples
+#
+# Training:
+#   4 nodes × 4 GPUs × batch_size=1 × grad_accum=4 = effective_batch 64
+#   max_steps = 685,293 / 64 = 10,708  (exactly 1 epoch)
+#   warmup_steps = 1,071  (10% of max_steps)
+#   lr = 1e-5, cosine decay
+#   seq_len = 4096, seed = 42
+#   save_steps = 2000, save_total_limit = 0 (keep all)
+
+model: LiquidAI/LFM2-VL-450M
+training_script: train_lfm2.py
+framework: pytorch_ddp  # NOT DeepSpeed; uses torchrun DDP
+
+datasets:
+  - path: ${DATA_ROOT}/axolotl_dataset/PMC_VQA
+    n_samples: 61041
+  - path: ${DATA_ROOT}/axolotl_dataset/llava_instruct
+    n_samples: 624252
+
+output_dir: ${CAPSTOR_HOME}/models/campaign-B-v2/B1-fixed-v2
+
+max_steps: 10708
+warmup_steps: 1071
+batch_size: 1           # per GPU
+grad_accum: 4
+lr: 1.0e-5
+max_length: 4096
+seed: 42
+save_steps: 2000
+save_total_limit: 0
+
+# Critical fix applied in this version (v2):
+# LFM2DataCollator masks all tokens up to the last <|im_start|>assistant\n
+# boundary as -100 (labels); only assistant response tokens contribute to loss.
+# The deprecated B1 (without -v2 suffix) had incorrect collator masking.

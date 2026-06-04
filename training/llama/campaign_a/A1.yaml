@@ -1,0 +1,65 @@
+# CAMPAIGN A — Run A1: PMC-VQA only, LR=1e-5
+# Catastrophic forgetting trajectory study (EPFL LiGHT Lab)
+#
+# Dataset : PMC-VQA (61,041 samples)
+# Batch   : 1/GPU × 16 GPUs × grad_accum 1 = effective_batch 16
+# Steps   : 61041 // 16 = 3815 steps (1 epoch)
+# Warmup  : 382 steps (10 %)
+# LR      : 1e-5, cosine decay
+# Saving  : VariableSaveStepsCallback in train_wrapper_campaign_a.py
+#           save_steps=99999 here means the Trainer itself never auto-saves;
+#           the callback owns all saves at the custom schedule.
+# Expected: ~24 checkpoints, ~22 GB each → ~528 GB on model storage
+
+base_model: alpindale/Llama-3.2-11B-Vision-Instruct
+processor_type: AutoProcessor
+
+skip_prepare_dataset: true
+remove_unused_columns: false
+sample_packing: false
+chat_template: llama3_2_vision
+
+datasets:
+  - path: ${DATA_ROOT}/axolotl_dataset/PMC_VQA/
+    type: chat_template
+    split: train
+    field_messages: messages
+    message_property_mappings:
+      role: role
+      content: content
+
+dataset_prepared_path: ${SCRATCH_ROOT}/axolotl/campaign-A/A1
+val_set_size: 0.0
+output_dir: ${SCRATCH_ROOT}/models/campaign-A/A1-pmc-lr1e5
+
+sequence_len: 4096
+pad_to_sequence_len: false
+gradient_accumulation_steps: 1
+micro_batch_size: 1
+max_steps: 3815
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 1.0e-5
+warmup_steps: 382
+weight_decay: 0.0
+bf16: true
+tf32: true
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+logging_steps: 10
+sdp_attention: true
+ddp_find_unused_parameters: false
+
+save_strategy: steps
+save_steps: 99999        # effectively never; callback triggers all saves
+save_total_limit: 0      # unlimited — do NOT change; early collapse ckpts are critical
+save_safetensors: true
+save_only_model: false   # must keep optimizer state for ZeRO-3 resume
+
+wandb_project: meditron-campaign-A-forgetting-trajectory
+datasets_timeout: 3600
+dataloader_num_workers: 4
+dataloader_pin_memory: true
+group_by_length: false
+deepspeed: ${CLUSTER_HOME}/meditron/experiments/deepspeed_zero3_64gpu.json

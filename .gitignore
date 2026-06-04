@@ -1,0 +1,87 @@
+# ── Secrets ──────────────────────────────────────────────────────────────────
+.env
+*.key
+*.pem
+*.p12
+*.pfx
+.wandb_api_key
+*_api_key
+*_token
+*secret*
+
+# ── Model checkpoints & weights ──────────────────────────────────────────────
+checkpoint-*/
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.ckpt
+pytorch_model*.bin
+model.safetensors
+
+# ── Datasets (never commit raw data) ─────────────────────────────────────────
+data/raw/
+data/processed/
+axolotl_dataset/
+*.arrow
+*.parquet
+dataset_dict.json
+dataset_info.json
+*.jsonl
+*.json
+!training/**/*.json
+!evaluation/**/*.json
+
+# ── Evaluation logs & raw generations ────────────────────────────────────────
+results/
+logs/
+*.out
+*.err
+eval_output/
+corrected_v2/
+lmms_eval_output/
+*_samples_*.jsonl
+
+# ── CSV result dumps (derived; regenerate from scripts) ──────────────────────
+*.csv
+
+# ── Weights & Biases ─────────────────────────────────────────────────────────
+wandb/
+.wandb/
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Generated per-job SLURM scripts ──────────────────────────────────────────
+# eval_corrected.sh generates individual c0v2_*.sh files at submission time.
+c0v2_*.sh
+
+# ── Axolotl prepared-dataset cache ───────────────────────────────────────────
+last_run_prepared_dataset_*
+
+# ── OS & editor ──────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# ── Cluster-specific container descriptors ───────────────────────────────────
+*.toml
